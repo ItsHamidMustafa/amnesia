@@ -9,11 +9,23 @@ import { Animated, ImageBackground, SafeAreaView, StatusBar, StyleSheet, Text, T
 import TrackProgress from '../components/progressBar';
 import { AudioContext } from "../context/AudioContext";
 
-
 export default function Index() {
-
-  const { pauseAudio, currentTrack, isPlaying, resumeAudio, repeat, toggleRepeat, playNextTrack, playPreviousTrack } = useContext(AudioContext);
+  const { 
+    pauseAudio, 
+    currentTrack, 
+    isPlaying, 
+    resumeAudio, 
+    repeat, 
+    toggleRepeat, 
+    playNextTrack, 
+    playPreviousTrack,
+    queue,
+    isPlayingFromQueue
+  } = useContext(AudioContext);
   const router = useRouter();
+
+  // Show queue button if there's a current track playing or songs in queue
+  const shouldShowQueueButton = currentTrack || queue.length > 0;
 
   return (
     <ImageBackground
@@ -32,39 +44,63 @@ export default function Index() {
               : "Play a song"}
           </Text>
 
+          {/* Queue indicator */}
+          {isPlayingFromQueue && (
+            <Text style={styles.queueIndicator}>Playing from Queue</Text>
+          )}
+
           <Animated.Image
             source={playerImage}
             style={[styles.trackImage]}
           />
           <TrackProgress />
-          <View style={{ flexDirection: 'row', width: 250, justifyContent: 'space-between' }}>
+          <View style={styles.controlsContainer}>
             <TouchableOpacity onPress={playPreviousTrack} style={styles.controlButton}>
-              <Text style={{ textAlign: 'center' }}><MaterialIcons name="navigate-before" size={24} color="white" /></Text>
+              <MaterialIcons name="navigate-before" size={24} color="white" />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={isPlaying ? pauseAudio : resumeAudio}
               style={styles.controlButton}
             >
-              <Text style={{ textAlign: 'center' }}>
-                {isPlaying === undefined ? null : isPlaying ? (
-                  <AntDesign name="pause" size={24} color="white" />
-                ) : (
-                  <SimpleLineIcons name="control-play" size={24} color="white" />
-                )}
-              </Text>
+              {isPlaying === undefined ? null : isPlaying ? (
+                <AntDesign name="pause" size={24} color="white" />
+              ) : (
+                <SimpleLineIcons name="control-play" size={24} color="white" />
+              )}
             </TouchableOpacity>
-
             <TouchableOpacity onPress={playNextTrack} style={styles.controlButton}>
-              <Text style={{ textAlign: 'center' }}><MaterialIcons name="navigate-next" size={24} color="white" /></Text>
+              <MaterialIcons name="navigate-next" size={24} color="white" />
             </TouchableOpacity>
           </View>
         </View>
+        
         <View style={styles.bottomContainer}>
           <TouchableOpacity onPress={() => router.push("/playlist")} style={styles.bottomButton}>
-            <Text style={{ textAlign: 'center' }}><SimpleLineIcons name="playlist" size={24} color="white" /></Text>
+            <SimpleLineIcons name="playlist" size={24} color="white" />
           </TouchableOpacity>
+          
+          {shouldShowQueueButton && (
+            <TouchableOpacity 
+              onPress={() => router.push("/queue")} 
+              style={[styles.bottomButton, styles.queueButtonStyle]}
+            >
+              <View style={styles.queueButtonContent}>
+                <MaterialIcons name="queue-music" size={24} color="white" />
+                {queue.length > 0 && (
+                  <View style={styles.queueBadge}>
+                    <Text style={styles.queueBadgeText}>{queue.length}</Text>
+                  </View>
+                )}
+              </View>
+            </TouchableOpacity>
+          )}
+          
           <TouchableOpacity style={styles.bottomButton} onPress={toggleRepeat}>
-            <Text style={{ textAlign: 'center' }}>{repeat ? <MaterialCommunityIcons name="repeat" size={24} color="white" /> : <MaterialCommunityIcons name="repeat-off" size={24} color="white" />}</Text>
+            {repeat ? (
+              <MaterialCommunityIcons name="repeat" size={24} color="white" />
+            ) : (
+              <MaterialCommunityIcons name="repeat-off" size={24} color="white" />
+            )}
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -108,29 +144,74 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontSize: 18,
-    fontWeight: 600,
+    fontWeight: '600',
     marginBottom: 10,
     textAlign: 'center',
     width: 300,
     color: 'rgb(255,255,255)',
     textShadowColor: 'rgb(0,0,0)',
-    textShadowOffset: 20,
+    textShadowOffset: { width: 1, height: 1 },
+  },
+  queueIndicator: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.8)',
+    backgroundColor: 'rgba(76, 175, 80, 0.3)',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  controlsContainer: {
+    flexDirection: 'row',
+    width: 250,
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   bottomButton: {
-    padding: 15,
+    padding: 25,
     backgroundColor: "rgba(189, 189, 189, 0.15)",
-    borderRadius: 15,
-    width: '45%',
+    borderRadius: 50,
+    minWidth: '',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   bottomContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10
+    justifyContent: 'space-between',
+    width: 250,
+    marginBottom: 20,
   },
   controlButton: {
     backgroundColor: "rgba(189, 189, 189, 0.15)",
     borderRadius: 50,
     padding: 25,
     justifyContent: 'center',
-  }
+    alignItems: 'center',
+  },
+  queueButtonStyle: {
+    position: 'relative',
+  },
+  queueButtonContent: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  queueBadge: {
+    position: 'absolute',
+    top: -8,
+    right: -8,
+    backgroundColor: '#FF4444',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  queueBadgeText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
 });
