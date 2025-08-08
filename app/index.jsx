@@ -3,6 +3,7 @@ import AntDesign from '@expo/vector-icons/AntDesign';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import SimpleLineIcons from '@expo/vector-icons/SimpleLineIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from "expo-router";
 import { useContext } from "react";
 import { Animated, ImageBackground, SafeAreaView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -26,7 +27,6 @@ export default function Index() {
   const backgroundUri = currentTrack?.artwork?.['480x480'] ||
     currentTrack?.artwork?.['150x150'] ||
     playerImage;
-
 
   return (
     <ImageBackground
@@ -99,6 +99,14 @@ export default function Index() {
               <MaterialCommunityIcons name="repeat-off" size={24} color="white" />
             )}
           </TouchableOpacity>
+
+          {/* New Settings Button */}
+          <TouchableOpacity 
+            onPress={() => router.push("/settings")} 
+            style={styles.bottomButton}
+          >
+            <Ionicons name="settings-outline" size={24} color="white" />
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     </ImageBackground>
@@ -156,7 +164,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   bottomButton: {
-    padding: 25,
+    padding: 20,
     backgroundColor: "rgba(189, 189, 189, 0.15)",
     borderRadius: 50,
     minWidth: '',
@@ -167,8 +175,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    width: 350,
-    paddingHorizontal: 15,
+    width: '100%',
+    paddingHorizontal: 10,
   },
   controlButton: {
     backgroundColor: "rgba(189, 189, 189, 0.15)",
@@ -183,7 +191,7 @@ const styles = StyleSheet.create({
   queueButtonContent: {
     position: 'relative',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'center', 
   },
   queueBadge: {
     position: 'absolute',
