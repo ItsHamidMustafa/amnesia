@@ -50,7 +50,7 @@ export default function Playlist() {
                 }
             }
 
-            const media = await MediaLibrary.getAssetsAsync({ mediaType: "audio" });
+            const media = await MediaLibrary.getAssetsAsync({ mediaType: "audio", first: 1000 });
             const sortedFiles = media.assets.sort((a, b) => a.filename.localeCompare(b.filename));
 
             setMusicFiles(sortedFiles);
@@ -115,9 +115,9 @@ export default function Playlist() {
                 style={[styles.queueButton, isInQueue(item) ? styles.removeFromQueueButton : styles.addToQueueButton]}
             >
                 {isInQueue(item) ? (
-                    <MaterialIcons name="playlist-remove" size={20} color="#000000" />
+                    <MaterialIcons name="remove" size={20} color="#000000" />
                 ) : (
-                    <MaterialIcons name="playlist-add" size={20} color="#000000" />
+                    <MaterialIcons name="add" size={20} color="#000000" />
                 )}
             </TouchableOpacity>
         </View>
@@ -138,7 +138,7 @@ export default function Playlist() {
                     </TouchableOpacity>
 
                     <View style={styles.header}>
-                        <Text style={styles.headerText}>Playlist</Text>
+                        <Text style={styles.headerText}>Songs</Text>
                         <Text style={styles.countText}>{musicFiles.length} songs</Text>
                             <Text style={styles.queueCountText}>{queue.length} in queue</Text>
                     </View>

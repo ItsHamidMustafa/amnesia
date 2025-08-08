@@ -7,13 +7,12 @@ export const AudioProvider = ({ children }) => {
   const [currentTrack, setCurrentTrack] = useState(null);
   const [currentTrackIndex, setCurrentTrackIndex] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [repeat, setRepeat] = useState(false);
+  const [repeat, setRepeat] = useState(true);
   const [musicFiles, setMusicFiles] = useState([]);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(1);
   const [queue, setQueue] = useState([]);
-  const [originalPlaylist, setOriginalPlaylist] = useState([]);
-  const [isPlayingFromQueue, setIsPlayingFromQueue] = useState(false);
+  const [currentQueueIndex, setCurrentQueueIndex] = useState(0);
   
   const soundRef = useRef(null);
   const repeatRef = useRef(repeat);
@@ -21,7 +20,7 @@ export const AudioProvider = ({ children }) => {
   useEffect(() => {
     repeatRef.current = repeat;
   }, [repeat]);
-
+  
   const addToQueue = (track) => {
     setQueue(prevQueue => {
       // Check if track is already in queue
@@ -29,17 +28,53 @@ export const AudioProvider = ({ children }) => {
       if (isAlreadyInQueue) {
         return prevQueue;
       }
-      return [...prevQueue, track];
+      
+      const newQueue = [...prevQueue, track];
+      
+      // If queue was empty and we're not currently playing, start playing the first item
+      if (prevQueue.length === 0 && !currentTrack) {
+        // Auto-play the first item added to queue
+        setTimeout(() => {
+          playFromQueue(track, 0);
+        }, 100);
+      }
+      
+      return newQueue;
     });
   };
 
   const removeFromQueue = (trackId) => {
-    setQueue(prevQueue => prevQueue.filter(track => track.id !== trackId));
+    setQueue(prevQueue => {
+      const newQueue = prevQueue.filter(track => track.id !== trackId);
+      
+      // If we removed the currently playing track
+      if (currentTrack?.id === trackId) {
+        // If there are more tracks in queue, play the next one
+        if (newQueue.length > 0) {
+          const nextIndex = Math.min(currentQueueIndex, newQueue.length - 1);
+          setTimeout(() => {
+            playFromQueue(newQueue[nextIndex], nextIndex);
+          }, 100);
+        } else {
+          // Queue is empty, stop playing
+          stopAudio();
+        }
+      } else {
+        // Update current queue index if needed
+        const removedIndex = prevQueue.findIndex(track => track.id === trackId);
+        if (removedIndex < currentQueueIndex) {
+          setCurrentQueueIndex(prev => prev - 1);
+        }
+      }
+      
+      return newQueue;
+    });
   };
 
   const clearQueue = () => {
     setQueue([]);
-    setIsPlayingFromQueue(false);
+    setCurrentQueueIndex(0);
+    stopAudio();
   };
 
   const reorderQueue = (fromIndex, toIndex) => {
@@ -47,19 +82,21 @@ export const AudioProvider = ({ children }) => {
       const newQueue = [...prevQueue];
       const [movedItem] = newQueue.splice(fromIndex, 1);
       newQueue.splice(toIndex, 0, movedItem);
+      
+      // Update current queue index if the current track was moved
+      if (currentTrack?.id === movedItem.id) {
+        setCurrentQueueIndex(toIndex);
+      } else if (fromIndex < currentQueueIndex && toIndex >= currentQueueIndex) {
+        setCurrentQueueIndex(prev => prev - 1);
+      } else if (fromIndex > currentQueueIndex && toIndex <= currentQueueIndex) {
+        setCurrentQueueIndex(prev => prev + 1);
+      }
+      
       return newQueue;
     });
   };
 
   const playFromQueue = async (track, queueIndex) => {
-    const trackIndex = musicFiles.findIndex(file => file.id === track.id);
-    if (trackIndex !== -1) {
-      setIsPlayingFromQueue(true);
-      await playAudio(track.uri, trackIndex, true);
-    }
-  };
-
-  const playAudio = async (uri, index, fromQueue = false) => {
     try {
       if (soundRef.current) {
         await soundRef.current.unloadAsync();
@@ -67,14 +104,8 @@ export const AudioProvider = ({ children }) => {
         soundRef.current = null;
       }
 
-      // If not playing from queue and no queue exists, set up the entire playlist as queue
-      if (!fromQueue && queue.length === 0 && !isPlayingFromQueue) {
-        setQueue([...musicFiles]);
-        setOriginalPlaylist([...musicFiles]);
-      }
-
       const { sound, status } = await Audio.Sound.createAsync(
-        { uri },
+        { uri: track.uri },
         { shouldPlay: true },
         (newStatus) => {
           if (
@@ -83,8 +114,10 @@ export const AudioProvider = ({ children }) => {
             newStatus.didJustFinish
           ) {
             if (repeatRef.current) {
+              // Repeat single track
               sound.replayAsync();
             } else {
+              // Play next track in queue
               playNextTrack();
             }
           }
@@ -96,60 +129,67 @@ export const AudioProvider = ({ children }) => {
       );
 
       soundRef.current = sound;
-      setCurrentTrack(musicFiles[index]);
-      setCurrentTrackIndex(index);
+      setCurrentTrack(track);
+      setCurrentQueueIndex(queueIndex);
+      
+      // Find the track in musicFiles for compatibility
+      const trackIndex = musicFiles.findIndex(file => file.id === track.id);
+      setCurrentTrackIndex(trackIndex);
       setIsPlaying(true);
-
-      if (fromQueue) {
-        setIsPlayingFromQueue(true);
-      }
     } catch (error) {
-      console.log("playAudio error:", error);
+      console.log("playFromQueue error:", error);
+    }
+  };
+
+  // This is now only used for legacy compatibility - everything should go through queue
+  const playAudio = async (uri, index, fromQueue = false) => {
+    const track = musicFiles[index];
+    if (!track) return;
+
+    // If not from queue, add to queue and play
+    if (!fromQueue) {
+      // Clear current queue and add only this track
+      setQueue([track]);
+      await playFromQueue(track, 0);
+    } else {
+      await playFromQueue(track, index);
     }
   };
 
   const playNextTrack = async () => {
-    if (isPlayingFromQueue && queue.length > 0) {
-      // Find current track in queue
-      const currentQueueIndex = queue.findIndex(track => track.id === currentTrack?.id);
-      if (currentQueueIndex !== -1 && currentQueueIndex < queue.length - 1) {
-        // Play next track from queue
-        const nextTrack = queue[currentQueueIndex + 1];
-        await playFromQueue(nextTrack, currentQueueIndex + 1);
-        return;
+    if (queue.length === 0) return;
+
+    const nextIndex = currentQueueIndex + 1;
+    
+    if (nextIndex < queue.length) {
+      // Play next track in queue
+      await playFromQueue(queue[nextIndex], nextIndex);
+    } else {
+      // End of queue - if repeat is off, repeat the whole queue
+      if (!repeatRef.current) {
+        await playFromQueue(queue[0], 0);
       } else {
-        // End of queue reached
-        setIsPlayingFromQueue(false);
+        // If repeat is on, stop (single track repeat is handled in the status callback)
         if (soundRef.current) {
           await soundRef.current.pauseAsync();
           setIsPlaying(false);
         }
-        return;
       }
     }
-
-    // Regular playlist navigation
-    if (!musicFiles.length || currentTrackIndex === null) return;
-    const nextIndex = (currentTrackIndex + 1) % musicFiles.length;
-    await playAudio(musicFiles[nextIndex].uri, nextIndex);
   };
 
   const playPreviousTrack = async () => {
-    if (isPlayingFromQueue && queue.length > 0) {
-      // Find current track in queue
-      const currentQueueIndex = queue.findIndex(track => track.id === currentTrack?.id);
-      if (currentQueueIndex > 0) {
-        // Play previous track from queue
-        const prevTrack = queue[currentQueueIndex - 1];
-        await playFromQueue(prevTrack, currentQueueIndex - 1);
-        return;
-      }
-    }
+    if (queue.length === 0) return;
 
-    // Regular playlist navigation
-    if (!musicFiles.length || currentTrackIndex === null) return;
-    const previousIndex = (currentTrackIndex - 1 + musicFiles.length) % musicFiles.length;
-    await playAudio(musicFiles[previousIndex].uri, previousIndex);
+    const prevIndex = currentQueueIndex - 1;
+    
+    if (prevIndex >= 0) {
+      // Play previous track in queue
+      await playFromQueue(queue[prevIndex], prevIndex);
+    } else {
+      // At beginning of queue, go to last track
+      await playFromQueue(queue[queue.length - 1], queue.length - 1);
+    }
   };
 
   const toggleRepeat = () => setRepeat((prev) => !prev);
@@ -188,8 +228,9 @@ export const AudioProvider = ({ children }) => {
       await soundRef.current.unloadAsync();
       soundRef.current = null;
       setCurrentTrack(null);
+      setCurrentTrackIndex(null);
+      setCurrentQueueIndex(0);
       setIsPlaying(false);
-      setIsPlayingFromQueue(false);
     }
   };
 
@@ -218,8 +259,8 @@ export const AudioProvider = ({ children }) => {
       clearQueue,
       reorderQueue,
       playFromQueue,
-      isPlayingFromQueue,
-      originalPlaylist
+      currentQueueIndex,
+      isPlayingFromQueue: true // Always true now since everything goes through queue
     }}>
       {children}
     </AudioContext.Provider>

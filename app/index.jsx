@@ -10,26 +10,27 @@ import TrackProgress from '../components/progressBar';
 import { AudioContext } from "../context/AudioContext";
 
 export default function Index() {
-  const { 
-    pauseAudio, 
-    currentTrack, 
-    isPlaying, 
-    resumeAudio, 
-    repeat, 
-    toggleRepeat, 
-    playNextTrack, 
+  const {
+    pauseAudio,
+    currentTrack,
+    isPlaying,
+    resumeAudio,
+    repeat,
+    toggleRepeat,
+    playNextTrack,
     playPreviousTrack,
     queue,
-    isPlayingFromQueue
   } = useContext(AudioContext);
   const router = useRouter();
 
-  // Show queue button if there's a current track playing or songs in queue
-  const shouldShowQueueButton = currentTrack || queue.length > 0;
+  const backgroundUri = currentTrack?.artwork?.['480x480'] ||
+    currentTrack?.artwork?.['150x150'] ||
+    playerImage;
+
 
   return (
     <ImageBackground
-      source={playerImage}
+      source={typeof backgroundUri === 'string' ? { uri: backgroundUri } : playerImage}
       resizeMode='cover'
       style={styles.image}
       blurRadius={25}
@@ -39,18 +40,12 @@ export default function Index() {
         <StatusBar hidden={true} />
         <View style={styles.trackInfoContainer}>
           <Text style={styles.heading}>
-            {currentTrack?.filename
-              ? currentTrack.filename.replace(/\.[^/.]+$/, '')
-              : "Play a song"}
+            {currentTrack?.title ||
+              currentTrack?.filename?.replace(/\.[^/.]+$/, '') ||
+              "Play a song"}
           </Text>
-
-          {/* Queue indicator */}
-          {isPlayingFromQueue && (
-            <Text style={styles.queueIndicator}>Playing from Queue</Text>
-          )}
-
           <Animated.Image
-            source={playerImage}
+            source={typeof backgroundUri === 'string' ? { uri: backgroundUri } : playerImage}
             style={[styles.trackImage]}
           />
           <TrackProgress />
@@ -73,28 +68,30 @@ export default function Index() {
             </TouchableOpacity>
           </View>
         </View>
-        
+
         <View style={styles.bottomContainer}>
           <TouchableOpacity onPress={() => router.push("/playlist")} style={styles.bottomButton}>
-            <SimpleLineIcons name="playlist" size={24} color="white" />
+            <MaterialIcons name="my-library-music" size={24} color="white" />
           </TouchableOpacity>
-          
-          {shouldShowQueueButton && (
-            <TouchableOpacity 
-              onPress={() => router.push("/queue")} 
-              style={[styles.bottomButton, styles.queueButtonStyle]}
-            >
-              <View style={styles.queueButtonContent}>
-                <MaterialIcons name="queue-music" size={24} color="white" />
-                {queue.length > 0 && (
-                  <View style={styles.queueBadge}>
-                    <Text style={styles.queueBadgeText}>{queue.length}</Text>
-                  </View>
-                )}
-              </View>
-            </TouchableOpacity>
-          )}
-          
+
+          <TouchableOpacity onPress={() => router.push("/explore")} style={styles.bottomButton}>
+            <MaterialIcons name="explore" size={24} color="white" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => router.push("/queue")}
+            style={[styles.bottomButton, styles.queueButtonStyle]}
+          >
+            <View style={styles.queueButtonContent}>
+              <MaterialIcons name="queue-music" size={24} color="white" />
+              {queue.length > 0 && (
+                <View style={styles.queueBadge}>
+                  <Text style={styles.queueBadgeText}>{queue.length}</Text>
+                </View>
+              )}
+            </View>
+          </TouchableOpacity>
+
           <TouchableOpacity style={styles.bottomButton} onPress={toggleRepeat}>
             {repeat ? (
               <MaterialCommunityIcons name="repeat" size={24} color="white" />
@@ -107,13 +104,13 @@ export default function Index() {
     </ImageBackground>
   );
 }
-
+   
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     alignItems: "center",
     justifyContent: 'space-between',
-    paddingVertical: 25,
+    padding: 50,
   },
   overlay: {
     backgroundColor: 'rgba(0, 0, 0, 0.7)',
@@ -152,15 +149,6 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgb(0,0,0)',
     textShadowOffset: { width: 1, height: 1 },
   },
-  queueIndicator: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.8)',
-    backgroundColor: 'rgba(76, 175, 80, 0.3)',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
   controlsContainer: {
     flexDirection: 'row',
     width: 250,
@@ -179,8 +167,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    width: 250,
-    marginBottom: 20,
+    width: 350,
+    paddingHorizontal: 15,
   },
   controlButton: {
     backgroundColor: "rgba(189, 189, 189, 0.15)",
@@ -201,7 +189,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -8,
     right: -8,
-    backgroundColor: '#FF4444',
+    backgroundColor: '#ffffffff',
     borderRadius: 10,
     minWidth: 20,
     height: 20,
@@ -210,7 +198,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   queueBadgeText: {
-    color: 'white',
+    color: '#242424ff',
     fontSize: 12,
     fontWeight: 'bold',
   },

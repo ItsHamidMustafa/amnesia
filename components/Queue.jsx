@@ -1,61 +1,49 @@
 import { playerImage } from "@/constants/playerImages";
 import { useContext, useState } from "react";
-import { 
-  FlatList, 
-  ImageBackground, 
-  StyleSheet, 
-  Text, 
-  TouchableOpacity, 
-  View, 
+import {
+  FlatList,
+  ImageBackground,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
   Alert
 } from "react-native";
 import { AudioContext } from "../context/AudioContext";
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import AntDesign from '@expo/vector-icons/AntDesign';
 import { useRouter } from "expo-router";
-import { 
-  Gesture, 
+import {
+  Gesture,
   GestureDetector,
-  GestureHandlerRootView 
+  GestureHandlerRootView
 } from 'react-native-gesture-handler';
-import Animated, { 
-  useSharedValue, 
+import Animated, {
+  useSharedValue,
   useAnimatedStyle,
   runOnJS,
   withSpring
 } from 'react-native-reanimated';
-
 export default function Queue() {
-  const { 
-    queue, 
-    removeFromQueue, 
-    clearQueue, 
-    reorderQueue, 
-    playFromQueue, 
+  const {
+    queue,
+    removeFromQueue,
+    clearQueue,
+    reorderQueue,
+    playFromQueue,
     currentTrack,
-    isPlayingFromQueue 
+    isPlayingFromQueue
   } = useContext(AudioContext);
   const router = useRouter();
   const [draggedIndex, setDraggedIndex] = useState(-1);
-  const [draggedItem, setDraggedItem] = useState(null);
 
   const handlePlayFromQueue = (track, index) => {
     playFromQueue(track, index);
   };
 
+
   const handleRemoveFromQueue = (track) => {
-    Alert.alert(
-      "Remove from Queue",
-      `Remove "${track.filename.replace(/\.[^/.]+$/, '')}" from queue?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Remove", 
-          style: "destructive",
-          onPress: () => removeFromQueue(track.id) 
-        }
-      ]
-    );
+    removeFromQueue(track.id);
   };
 
   const handleClearQueue = () => {
@@ -64,10 +52,10 @@ export default function Queue() {
       "Are you sure you want to clear the entire queue?",
       [
         { text: "Cancel", style: "cancel" },
-        { 
-          text: "Clear All", 
+        {
+          text: "Clear All",
           style: "destructive",
-          onPress: clearQueue 
+          onPress: clearQueue
         }
       ]
     );
@@ -81,14 +69,14 @@ export default function Queue() {
 
   const DraggableQueueItem = ({ item, index }) => {
     const [isDragging, setIsDragging] = useState(false);
-    const isCurrentTrack = currentTrack?.id === item.id && isPlayingFromQueue;
-    
+    const isCurrentTrack = currentTrack?.id === item.id;
+
     const translateY = useSharedValue(0);
     const scale = useSharedValue(1);
     const opacity = useSharedValue(1);
 
     const panGesture = Gesture.Pan()
-      .activateAfterLongPress(200) // Long press to start dragging
+      .activateAfterLongPress(200)
       .onStart(() => {
         runOnJS(setIsDragging)(true);
         scale.value = withSpring(1.1, {
@@ -98,14 +86,11 @@ export default function Queue() {
         opacity.value = withSpring(0.9);
       })
       .onUpdate((event) => {
-        // Allow free movement on Y-axis
         translateY.value = event.translationY;
       })
       .onEnd((event) => {
-        const itemHeight = 85; // Height of each queue item
+        const itemHeight = 85;
         const dragDistance = event.translationY;
-        
-        // Calculate how many positions to move
         const positionsToMove = Math.round(dragDistance / itemHeight);
         const newIndex = Math.max(0, Math.min(queue.length - 1, index + positionsToMove));
 
@@ -113,7 +98,6 @@ export default function Queue() {
           runOnJS(moveItem)(index, newIndex);
         }
 
-        // Reset animations
         translateY.value = withSpring(0, {
           damping: 20,
           stiffness: 300
@@ -126,7 +110,6 @@ export default function Queue() {
         runOnJS(setIsDragging)(false);
       })
       .onFinalize(() => {
-        // Ensure cleanup even if gesture is cancelled
         translateY.value = withSpring(0);
         scale.value = withSpring(1);
         opacity.value = withSpring(1);
@@ -141,7 +124,7 @@ export default function Queue() {
         ],
         opacity: opacity.value,
         zIndex: isDragging ? 1000 : 1,
-        elevation: isDragging ? 10 : 0, // Android shadow
+        elevation: isDragging ? 10 : 0,
       };
     });
 
@@ -156,13 +139,13 @@ export default function Queue() {
           ]}
         >
           <View style={styles.dragHandle}>
-            <MaterialIcons 
-              name="drag-handle" 
-              size={22} 
-              color={isDragging ? "#FFFFFF" : "rgba(255,255,255,0.6)"} 
+            <MaterialIcons
+              name="drag-handle"
+              size={25}
+              color={"white"}
             />
           </View>
-          
+
           <TouchableOpacity
             onPress={() => !isDragging && handlePlayFromQueue(item, index)}
             style={styles.trackInfo}
@@ -170,16 +153,15 @@ export default function Queue() {
             activeOpacity={isDragging ? 1 : 0.7}
           >
             <Text style={styles.trackTitle} numberOfLines={1}>
-              {item.filename.replace(/\.[^/.]+$/, '')}
-            </Text>
-            <Text style={styles.queuePosition}>
-              {index + 1} of {queue.length}
+              {item.filename
+                ? item.filename.replace(/\.[^/.]+$/, '')
+                : item.title || item.name || 'Unknown Track'}
             </Text>
           </TouchableOpacity>
 
           {isCurrentTrack && (
             <View style={styles.nowPlayingIndicator}>
-              <MaterialIcons name="equalizer" size={20} color="#4CAF50" />
+              <MaterialIcons name="equalizer" size={20} color="white" />
             </View>
           )}
 
@@ -189,7 +171,7 @@ export default function Queue() {
             disabled={isDragging}
             activeOpacity={isDragging ? 1 : 0.7}
           >
-            <MaterialIcons name="close" size={20} color="#FF4444" />
+            <MaterialIcons name="close" size={20} color="#000000" />
           </TouchableOpacity>
         </Animated.View>
       </GestureDetector>
@@ -202,13 +184,13 @@ export default function Queue() {
 
   const renderEmptyQueue = () => (
     <View style={styles.emptyContainer}>
-      <MaterialIcons name="queue-music" size={80} color="rgba(255,255,255,0.3)" />
+      <MaterialIcons name="queue-music" size={80} color="rgba(0,0,0,0.3)" />
       <Text style={styles.emptyTitle}>Queue is Empty</Text>
       <Text style={styles.emptySubtitle}>
         Add songs to your queue from the playlist to see them here
       </Text>
-      <TouchableOpacity 
-        onPress={() => router.push("/playlist")} 
+      <TouchableOpacity
+        onPress={() => router.push("/playlist")}
         style={styles.goToPlaylistButton}
       >
         <Text style={styles.goToPlaylistText}>Go to Playlist</Text>
@@ -238,7 +220,7 @@ export default function Queue() {
             </View>
             {queue.length > 0 && (
               <TouchableOpacity onPress={handleClearQueue} style={styles.clearButton}>
-                <AntDesign name="delete" size={20} color="#FF4444" />
+                <AntDesign name="delete" size={20} color="white" />
               </TouchableOpacity>
             )}
           </View>
@@ -247,23 +229,15 @@ export default function Queue() {
           ) : (
             <FlatList
               data={queue}
-              keyExtractor={(item, index) => `${item.id}-${index}`}
+              keyExtractor={(item, index) => item.id ? `${item.id}-${index}` : `track-${index}`}
               renderItem={renderQueueItem}
               contentContainerStyle={styles.listContainer}
               showsVerticalScrollIndicator={false}
-              scrollEnabled={draggedIndex === -1} // Disable scrolling while dragging
-              ListHeaderComponent={
-                isPlayingFromQueue ? (
-                  <View style={styles.playingFromQueueHeader}>
-                    <MaterialIcons name="play-circle-filled" size={16} color="#4CAF50" />
-                    <Text style={styles.playingFromQueueText}>Playing from Queue</Text>
-                  </View>
-                ) : null
-              }
+              scrollEnabled={draggedIndex === -1}
               ListFooterComponent={
                 <View style={styles.footer}>
                   <Text style={styles.footerText}>
-                    Drag songs to reorder • Tap to play
+                    Long press and drag to reorder • Tap to play
                   </Text>
                 </View>
               }
@@ -322,20 +296,7 @@ const styles = StyleSheet.create({
   clearButton: {
     padding: 8,
     borderRadius: 20,
-    backgroundColor: 'rgba(244, 67, 54, 0.2)',
-  },
-  playingFromQueueHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    marginBottom: 10,
-  },
-  playingFromQueueText: {
-    color: '#4CAF50',
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 5,
+    backgroundColor: 'rgba(189, 189, 189, 0.15)',
   },
   queueItem: {
     flexDirection: 'row',
@@ -349,8 +310,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   currentTrackItem: {
-    backgroundColor: 'rgba(76, 175, 80, 0.2)',
-    borderColor: 'rgba(76, 175, 80, 0.4)',
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    borderColor: "rgba(255, 255, 255, 0.3)",
   },
   draggingItem: {
     backgroundColor: 'rgba(189, 189, 189, 0.3)',
@@ -385,7 +346,7 @@ const styles = StyleSheet.create({
   removeButton: {
     padding: 8,
     borderRadius: 15,
-    backgroundColor: 'rgba(244, 67, 54, 0.2)',
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
   },
   emptyContainer: {
     flex: 1,
@@ -408,13 +369,13 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
   goToPlaylistButton: {
-    backgroundColor: 'rgba(76, 175, 80, 0.8)',
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
     paddingHorizontal: 30,
     paddingVertical: 15,
     borderRadius: 25,
   },
   goToPlaylistText: {
-    color: 'white',
+    color: '#242424',
     fontSize: 16,
     fontWeight: '600',
   },
